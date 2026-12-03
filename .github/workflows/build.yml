@@ -45,6 +45,7 @@ jobs:
 
   release:
     needs: build
+    if: ${{ !cancelled() || always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -57,3 +58,4 @@ jobs:
           name: SunoDownloader (latest build)
           files: out/*
           make_latest: true
+          fail_on_unmatched_files: false
