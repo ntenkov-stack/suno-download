@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Simple window: paste a public Suno playlist/song link, pick a folder, download MP3s."""
 import os
+import sys
 import queue
 import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
 import suno_dl
+
+LOG_FILE = os.path.join(os.path.expanduser("~"), "Library", "Logs", "SunoDownloader.log") \
+    if sys.platform == "darwin" else os.path.join(os.path.expanduser("~"), "SunoDownloader.log")
 
 
 class App(tk.Tk):
@@ -38,6 +42,7 @@ class App(tk.Tk):
         self.btn = tk.Button(row2, text="Скачать", width=14, command=self.start)
         self.btn.pack(side="left")
         tk.Button(row2, text="Открыть папку", command=self.open_folder).pack(side="left", padx=6)
+        tk.Button(row2, text="Скопировать журнал", command=self.copy_log).pack(side="left")
         self.status = tk.Label(row2, text="")
         self.status.pack(side="left", padx=6)
 
@@ -65,12 +70,22 @@ class App(tk.Tk):
         os.makedirs(d, exist_ok=True)
         if os.name == "nt":
             os.startfile(d)
-        elif os.uname().sysname == "Darwin":
+        elif sys.platform == "darwin":
             os.system(f'open "{d}"')
         else:
             os.system(f'xdg-open "{d}"')
 
+    def copy_log(self):
+        self.clipboard_clear()
+        self.clipboard_append(self.log.get("1.0", "end"))
+        self.status.config(text="журнал скопирован")
+
     def write(self, text):
+        try:
+            with open(LOG_FILE, "a", encoding="utf-8") as f:
+                f.write(text + "\n")
+        except OSError:
+            pass
         self.log.configure(state="normal")
         self.log.insert("end", text + "\n")
         self.log.see("end")
@@ -113,32 +128,26 @@ class App(tk.Tk):
     def worker(self, url, out_root):
         log = lambda m: self.q.put(("log", m))
         prog = lambda d, t: self.q.put(("track", d, t))
+        over = lambda i, n: self.q.put(("overall", i, n))
         try:
-            kind, item_id = suno_dl.parse_link(url)
-            if kind == "song":
-                clip = suno_dl.http_get(f"{suno_dl.API}/clip/{item_id}")
-                os.makedirs(out_root, exist_ok=True)
-                self.q.put(("overall", 0, 1))
-                suno_dl.download(clip, out_root, log=log, progress=prog)
-                self.q.put(("overall", 1, 1))
-            else:
-                log("Получаю список треков…")
-                name, clips = suno_dl.playlist_clips(item_id)
-                out_dir = os.path.join(out_root, suno_dl.safe_name(name))
-                os.makedirs(out_dir, exist_ok=True)
-                log(f"Плейлист «{name}»: {len(clips)} треков → {out_dir}")
-                for i, clip in enumerate(clips, 1):
-                    self.q.put(("overall", i - 1, len(clips)))
-                    suno_dl.download(clip, out_dir, i, log=log, progress=prog)
-                self.q.put(("overall", len(clips), len(clips)))
-            log("Готово.")
-        except SystemExit as e:
-            log(str(e))
+            ok, total = suno_dl.download_link(url, out_root, log=log, progress=prog, overall=over)
+            log(f"Готово: скачано {ok} из {total}." if ok == total
+                else f"Готово с ошибками: скачано {ok} из {total}. Нажмите «Скопировать журнал» и пришлите текст.")
         except Exception as e:
-            log(f"Ошибка: {e}")
+            log(f"Ошибка: {type(e).__name__}: {e}")
+            log("Нажмите «Скопировать журнал» и пришлите текст разработчику.")
         finally:
             self.q.put(("done",))
 
+def selftest():
+    """Used by the build: check HTTPS works inside the packaged app."""
+    import urllib.request
+    with urllib.request.urlopen("https://pypi.org/simple/certifi/", timeout=30, context=suno_dl.SSL_CTX) as r:
+        print("selftest ok, HTTPS status", r.status)
+
 
 if __name__ == "__main__":
-    App().mainloop()
+    if "--selftest" in sys.argv:
+        selftest()
+    else:
+        App().mainloop()

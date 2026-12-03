@@ -4,27 +4,35 @@
 выбираете папку, жмёте «Скачать» — треки по очереди скачиваются потоком в MP3 и сохраняются на диск.
 Качество — исходный MP3, который играет плеер Suno (без перекодирования).
 
-## Готовые программы (Python не нужен)
+## Готовая программа для Mac (Python не нужен)
 
-Страница **Releases** → `SunoDownloader (latest build)`:
+Страница **Releases** → `SunoDownloader for Mac (latest build)`:
 
 - **Mac на Apple Silicon (M1–M4):** `SunoDownloader-macOS-AppleSilicon.zip`
-- **Mac на Intel:** `SunoDownloader-macOS-Intel.zip`
-- **Windows:** `SunoDownloader-Windows.exe`
+- **Mac на Intel:** `SunoDownloader-macOS-Intel.zip` (работает и на M-чипах через Rosetta)
 
-### Первый запуск на Mac
+### Первый запуск
 
-Приложение не подписано сертификатом Apple, поэтому macOS его блокирует при первом запуске.
+Приложение не подписано сертификатом Apple, поэтому macOS блокирует первый запуск.
 
 1. Распакуйте zip и перенесите `SunoDownloader.app` в «Программы».
-2. Кликните по нему **правой кнопкой → «Открыть» → «Открыть»**.
-   Если кнопки «Открыть» нет: «Системные настройки» → «Конфиденциальность и безопасность» →
-   внизу «SunoDownloader заблокирован» → «Всё равно открыть».
-   Или в Терминале: `xattr -cr /Applications/SunoDownloader.app`
+2. В Терминале выполните: `xattr -cr /Applications/SunoDownloader.app`
+3. Запустите. Либо: правый клик → «Открыть» → «Открыть».
+
+### Если что-то не скачалось
+
+Нажмите «Скопировать журнал» и пришлите текст. Журнал также пишется в
+`~/Library/Logs/SunoDownloader.log`.
+
+### Как это работает
+
+1. Список треков берётся из открытого API плейлиста; если оно закрыто — со страницы плейлиста.
+2. Каждый трек скачивается потоком напрямую с CDN Suno (`cdn1`, затем `cdn2`) — тот же MP3,
+   что играет плеер, без перекодирования. Ответ проверяется: в файл попадает только настоящий MP3.
 
 ## Запуск из исходников (Windows / macOS / Linux)
 
-Нужен Python 3.8+ (на Linux ещё пакет `python3-tk`).
+Нужен Python 3.8+ и `pip install certifi`.
 
 ```bash
 python suno_gui.py
@@ -35,6 +43,8 @@ python suno_gui.py
 ```bash
 python suno_dl.py https://suno.com/playlist/<id> [папка]
 ```
+
+Тесты: `python -m unittest discover -s tests`
 
 Файлы сохраняются в `<папка>/<название плейлиста>/01. Название [id].mp3`.
 Уже скачанные треки пропускаются.

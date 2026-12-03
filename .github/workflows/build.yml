@@ -1,4 +1,4 @@
-name: Build apps
+name: Build macOS app
 
 on:
   push:
@@ -14,30 +14,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            asset: SunoDownloader-Windows.exe
-          - os: macos-latest      # Apple Silicon (M1/M2/M3/M4)
+          - os: macos-latest      # Apple Silicon (M1–M4)
             asset: SunoDownloader-macOS-AppleSilicon.zip
           - os: macos-15-intel    # Intel Mac
             asset: SunoDownloader-macOS-Intel.zip
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pyinstaller
-      - name: Build (Windows)
-        if: runner.os == 'Windows'
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build app
         run: |
-          pyinstaller --onefile --windowed --name SunoDownloader suno_gui.py
-          move dist\SunoDownloader.exe ${{ matrix.asset }}
-      - name: Build (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          pyinstaller --windowed --name SunoDownloader --osx-bundle-identifier local.sunodownloader suno_gui.py
+          pyinstaller --windowed --noconfirm --name SunoDownloader \
+            --osx-bundle-identifier local.sunodownloader \
+            --collect-data certifi suno_gui.py
           codesign --force --deep -s - dist/SunoDownloader.app
-          ditto -c -k --keepParent dist/SunoDownloader.app ${{ matrix.asset }}
+      - name: Check HTTPS inside the built app
+        run: dist/SunoDownloader.app/Contents/MacOS/SunoDownloader --selftest
+      - name: Zip
+        run: ditto -c -k --keepParent dist/SunoDownloader.app ${{ matrix.asset }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -45,7 +45,7 @@ jobs:
 
   release:
     needs: build
-    if: ${{ !cancelled() || always() }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -55,7 +55,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: SunoDownloader (latest build)
+          name: SunoDownloader for Mac (latest build)
           files: out/*
           make_latest: true
           fail_on_unmatched_files: false
