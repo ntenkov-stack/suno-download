@@ -4,11 +4,23 @@
 выбираете папку, жмёте «Скачать» — треки по очереди скачиваются потоком в MP3 и сохраняются на диск.
 Качество — исходный MP3, который играет плеер Suno (без перекодирования).
 
-## Windows — готовый .exe
+## Готовые программы (Python не нужен)
 
-1. Откройте страницу **Releases** этого репозитория → `SunoDownloader (latest build)`.
-2. Скачайте `SunoDownloader.exe` и запустите (Python не нужен).
-   Windows может показать «Неизвестный издатель» → «Подробнее» → «Выполнить в любом случае».
+Страница **Releases** → `SunoDownloader (latest build)`:
+
+- **Mac на Apple Silicon (M1–M4):** `SunoDownloader-macOS-AppleSilicon.zip`
+- **Mac на Intel:** `SunoDownloader-macOS-Intel.zip`
+- **Windows:** `SunoDownloader-Windows.exe`
+
+### Первый запуск на Mac
+
+Приложение не подписано сертификатом Apple, поэтому macOS его блокирует при первом запуске.
+
+1. Распакуйте zip и перенесите `SunoDownloader.app` в «Программы».
+2. Кликните по нему **правой кнопкой → «Открыть» → «Открыть»**.
+   Если кнопки «Открыть» нет: «Системные настройки» → «Конфиденциальность и безопасность» →
+   внизу «SunoDownloader заблокирован» → «Всё равно открыть».
+   Или в Терминале: `xattr -cr /Applications/SunoDownloader.app`
 
 ## Запуск из исходников (Windows / macOS / Linux)
 
