@@ -57,7 +57,8 @@ def safe_name(s):
     return s[:120] or "untitled"
 
 
-def download(clip, out_dir, index=None):
+def download(clip, out_dir, index=None, log=print, progress=None):
+    """Stream one track's MP3 to disk in chunks. progress(done_bytes, total_bytes)."""
     cid = clip["id"]
     url = clip.get("audio_url") or f"{CDN}/{cid}.mp3"
     if not url.endswith(".mp3"):  # still-streaming m3u8 etc. -> use final CDN file
@@ -65,17 +66,28 @@ def download(clip, out_dir, index=None):
     prefix = f"{index:02d}. " if index is not None else ""
     path = os.path.join(out_dir, f"{prefix}{safe_name(clip.get('title'))} [{cid[:8]}].mp3")
     if os.path.exists(path):
-        print(f"  уже есть: {os.path.basename(path)}")
+        log(f"  уже есть: {os.path.basename(path)}")
         return
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": "https://suno.com/"})
     try:
-        data = http_get(url, binary=True)
-    except urllib.error.HTTPError as e:
-        print(f"  ошибка {e.code}: {clip.get('title')} ({url})")
+        with urllib.request.urlopen(req, timeout=60) as r, open(path + ".part", "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = r.read(64 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if progress:
+                    progress(done, total)
+    except (urllib.error.URLError, OSError) as e:
+        log(f"  ошибка: {clip.get('title')} ({e})")
+        if os.path.exists(path + ".part"):
+            os.remove(path + ".part")
         return
-    with open(path + ".part", "wb") as f:
-        f.write(data)
     os.replace(path + ".part", path)
-    print(f"  ok: {os.path.basename(path)} ({len(data) // 1024} KB)")
+    log(f"  ok: {os.path.basename(path)} ({done // 1024} KB)")
 
 
 def main():
